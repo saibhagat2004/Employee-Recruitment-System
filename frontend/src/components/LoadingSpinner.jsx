@@ -1,8 +1,18 @@
-// eslint-disable-next-line react/prop-types
 import React from "react";
-const LoadingSpinner = ({size}) => {
-	const sizeClass = `loading-${size}`;
+const sizeClasses = {
+	sm: "h-5 w-5 border-2",
+	md: "h-8 w-8 border-[3px]",
+	lg: "h-12 w-12 border-4",
+};
 
-	return <span className={`loading loading-spinner ${sizeClass}`} />;
+const LoadingSpinner = ({ size = "md" }) => {
+	const resolvedSize = sizeClasses[size] || sizeClasses.md;
+
+	return (
+		<span
+			aria-label="Loading"
+			className={`inline-block animate-spin rounded-full border-cyan-400 border-t-transparent ${resolvedSize}`}
+		/>
+	);
 };
 export default LoadingSpinner;

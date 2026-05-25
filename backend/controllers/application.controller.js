@@ -1,8 +1,9 @@
 import Application from "../models/applicationSchema.model.js";
 import User from "../models/user.model.js";
+import crypto from "crypto";
 import { v2 as cloudinary } from "cloudinary";
 import mongoose from "mongoose";
-import { sendCandidateSelectionEmail, sendHrApplicationNotification } from "../utils/mail.js";
+import { sendApplicationSubmissionEmail, sendCandidateSelectionEmail, sendHrApplicationNotification } from "../utils/mail.js";
 
 const configureCloudinary = () => {
   cloudinary.config({
@@ -61,6 +62,32 @@ const ensureHrAccess = (req, res) => {
   return true;
 };
 
+const generateTrackingId = () => {
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const digits = "0123456789";
+
+  const pick = (source) => source[crypto.randomInt(0, source.length)];
+
+  return (
+    Array.from({ length: 3 }, () => pick(letters)).join("") +
+    Array.from({ length: 3 }, () => pick(digits)).join("") +
+    pick(letters)
+  );
+};
+
+const generateUniqueTrackingId = async () => {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const trackingId = generateTrackingId();
+    const existingApplication = await Application.exists({ trackingId });
+
+    if (!existingApplication) {
+      return trackingId;
+    }
+  }
+
+  throw new Error("Failed to generate a unique tracking ID");
+};
+
 const getApplicationByIdOrFail = async (applicationId, res) => {
   if (!mongoose.Types.ObjectId.isValid(applicationId)) {
     res.status(400).json({ error: "Invalid application id" });
@@ -107,6 +134,8 @@ export const createApplication = async (req, res) => {
       body.phone = body.phone.trim();
     }
 
+    body.trackingId = await generateUniqueTrackingId();
+
     const existingApplication = await Application.findOne({
       $or: [{ email: body.email }, { phone: body.phone }],
     }).select("email phone");
@@ -149,6 +178,17 @@ export const createApplication = async (req, res) => {
     const application = new Application(body);
     await application.save();
 
+    try {
+      await sendApplicationSubmissionEmail({
+        recipient: application.email,
+        candidateName: application.fullName,
+        positionApplied: application.positionApplied,
+        trackingId: application.trackingId,
+      });
+    } catch (emailError) {
+      console.error("Error sending application submission email:", emailError);
+    }
+
     const hrUsers = await User.find().select("email");
     const hrEmails = hrUsers.map((u) => u.email).filter(Boolean);
 
@@ -167,9 +207,17 @@ export const createApplication = async (req, res) => {
 
     await application.save();
 
-    res.status(201).json({ message: "Application submitted", application });
+    res.status(201).json({
+      message: "Application submitted successfully",
+      applicationId: application.trackingId,
+      trackingMessage: `Your application ID is ${application.trackingId}. Please save it for tracking purpose.`,
+      application,
+    });
   } catch (error) {
     if (error?.code === 11000) {
+      if (error?.keyPattern?.trackingId) {
+        return res.status(409).json({ error: "Failed to generate a unique tracking ID. Please try again." });
+      }
       if (error?.keyPattern?.email) {
         return res.status(409).json({ error: "An application with this email already exists" });
       }
@@ -181,6 +229,32 @@ export const createApplication = async (req, res) => {
 
     console.error("Error creating application:", error);
     res.status(500).json({ error: "Failed to submit application" });
+  }
+};
+
+export const getApplicationStatusByTrackingId = async (req, res) => {
+  try {
+    const trackingId = typeof req.params.trackingId === "string" ? req.params.trackingId.trim().toUpperCase() : "";
+
+    if (!trackingId) {
+      return res.status(400).json({ error: "Tracking ID is required" });
+    }
+
+    const application = await Application.findOne({ trackingId }).select(
+      "trackingId fullName positionApplied status createdAt updatedAt"
+    );
+
+    if (!application) {
+      return res.status(404).json({ error: "Application not found" });
+    }
+
+    res.status(200).json({
+      message: "Application status fetched successfully",
+      application,
+    });
+  } catch (error) {
+    console.error("Error fetching application status by tracking ID:", error);
+    res.status(500).json({ error: "Failed to fetch application status" });
   }
 };
 
@@ -261,4 +335,11 @@ export const rejectApplication = async (req, res) => {
   return updateApplicationDecision(req, res, "Rejected");
 };
 
-export default { createApplication, getAllApplications, getApplicationDetails, acceptApplication, rejectApplication };
+export default {
+  createApplication,
+  getApplicationStatusByTrackingId,
+  getAllApplications,
+  getApplicationDetails,
+  acceptApplication,
+  rejectApplication,
+};

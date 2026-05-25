@@ -2,6 +2,15 @@ import mongoose from "mongoose";
 
 const applicationSchema = new mongoose.Schema(
   {
+    trackingId: {
+      type: String,
+      required: true,
+      unique: true,
+      uppercase: true,
+      trim: true,
+      index: true,
+    },
+
     // PERSONAL DETAILS
     fullName: {
       type: String,

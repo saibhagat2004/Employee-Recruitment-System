@@ -5,6 +5,7 @@ import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/auth/login";
 import SignUpPage from "./pages/auth/SignUpPage";
 import EmployeeApplicationForm from "./pages/EmployeeApplicationForm";
+import ApplicationTrackingPage from "./pages/ApplicationTrackingPage";
 import HrDashboardPage from "./pages/HR/HrDashboardPage";
 import HrApplicationDetailsPage from "./pages/HR/HrApplicationDetailsPage";
 import Navbar from "./components/NavBar";
@@ -41,6 +42,7 @@ function App() {
         <Route path="/login" element={authUser && isHrUser ? <Navigate to="/hr-dashboard" replace /> : <LoginPage setAuthUser={setAuthUser} />} />
         <Route path="/signup" element={authUser && isHrUser ? <Navigate to="/hr-dashboard" replace /> : <SignUpPage setAuthUser={setAuthUser} />} />
         <Route path="/apply" element={<EmployeeApplicationForm />} />
+        <Route path="/track-application" element={<ApplicationTrackingPage />} />
         <Route
           path="/hr-dashboard"
           element={authUser && isHrUser ? <HrDashboardPage authUser={authUser} /> : authUser ? <Navigate to="/" replace /> : <Navigate to="/login" replace />}

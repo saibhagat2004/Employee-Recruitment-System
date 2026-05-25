@@ -58,6 +58,44 @@ export const sendHrApplicationNotification = async ({ recipients, candidateName,
   });
 };
 
+export const sendApplicationSubmissionEmail = async ({ recipient, candidateName, positionApplied, trackingId }) => {
+  if (!recipient) {
+    throw new Error("No candidate email recipient provided");
+  }
+
+  const transporter = createTransporter();
+  const fromAddress = process.env.SMTP_FROM || process.env.SMTP_USER;
+  const subject = `Application submitted successfully - Tracking ID ${trackingId}`;
+  const text = [
+    `Dear ${candidateName || "Candidate"},`,
+    ``,
+    `Your application for the ${positionApplied || "position"} role has been submitted successfully.`,
+    ``,
+    `Your application tracking ID is: ${trackingId}`,
+    ``,
+    `Please save this ID for future status tracking.`,
+    ``,
+    `Best regards,`,
+    `The Recruitment Team`,
+  ].join("\n");
+
+  const html = `
+    <p>Dear <strong>${candidateName || "Candidate"}</strong>,</p>
+    <p>Your application for the <strong>${positionApplied || "position"}</strong> role has been submitted successfully.</p>
+    <p><strong>Your application tracking ID is:</strong> ${trackingId}</p>
+    <p>Please save this ID for future status tracking.</p>
+    <p>Best regards,<br/>The Recruitment Team</p>
+  `;
+
+  await transporter.sendMail({
+    from: fromAddress,
+    to: recipient,
+    subject,
+    text,
+    html,
+  });
+};
+
 export const sendCandidateSelectionEmail = async ({ recipient, candidateName, positionApplied }) => {
   if (!recipient) {
     throw new Error("No candidate email recipient provided");

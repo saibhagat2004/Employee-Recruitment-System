@@ -1,5 +1,6 @@
-import React from "react";
-import { useState } from "react";
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import LoadingSpinner from "../components/LoadingSpinner";
 
 const qualificationOptions = [
   "10th",
@@ -22,6 +23,7 @@ const relationOptions = [
 ];
 
 export default function EmployeeApplicationForm() {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -60,7 +62,42 @@ export default function EmployeeApplicationForm() {
   const [resumeFile, setResumeFile] = useState(null);
   const [photoFile, setPhotoFile] = useState(null);
   const [formError, setFormError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionResult, setSubmissionResult] = useState(null);
   const today = new Date().toISOString().split("T")[0];
+
+  const initialFormState = {
+    fullName: "",
+    email: "",
+    phone: "",
+    bloodGroup: "",
+    positionApplied: "",
+    dateOfBirth: "",
+    gender: "",
+    address: {
+      residentialAddress: "",
+      city: "",
+      state: "",
+      pincode: "",
+    },
+    education: [
+      {
+        qualificationType: "",
+        instituteName: "",
+        boardUniversity: "",
+        percentageCGPA: "",
+        passingYear: "",
+      },
+    ],
+    familyBackground: [
+      {
+        name: "",
+        relation: "",
+        occupation: "",
+        contactNumber: "",
+      },
+    ],
+  };
 
   // HANDLE NORMAL INPUT
   const handleChange = (e) => {
@@ -322,6 +359,7 @@ export default function EmployeeApplicationForm() {
   const handleSubmit = (e) => {
     e.preventDefault();
     setFormError("");
+    setSubmissionResult(null);
 
     const validationMessage = validateFormData();
     if (validationMessage) {
@@ -330,24 +368,39 @@ export default function EmployeeApplicationForm() {
     }
 
     const submitApplication = async () => {
-      const response = await fetch("/api/applications", {
-        method: "POST",
-        body: buildApplicationPayload(),
-      });
+      setIsSubmitting(true);
 
-      const data = await readJsonResponse(response);
+      try {
+        const response = await fetch("/api/applications", {
+          method: "POST",
+          body: buildApplicationPayload(),
+        });
 
-      if (!response.ok) {
-        throw new Error(data.error || data.message || "Failed to submit application");
+        const data = await readJsonResponse(response);
+
+        if (!response.ok) {
+          throw new Error(data.error || data.message || "Failed to submit application");
+        }
+
+        const applicationId = data.applicationId || data.application?.trackingId || "";
+
+        setSubmissionResult({
+          applicationId,
+          message:
+            data.trackingMessage ||
+            `Your application ID is ${applicationId}. Please save it for tracking purpose.`,
+        });
+        setFormData(initialFormState);
+        setResumeFile(null);
+        setPhotoFile(null);
+      } finally {
+        setIsSubmitting(false);
       }
-
-      alert("Application submitted successfully");
-      console.log("Application response:", data);
     };
 
     submitApplication().catch((error) => {
       console.error("Application submit error:", error);
-      alert(error.message);
+      setFormError(error.message);
     });
   };
 
@@ -746,12 +799,73 @@ export default function EmployeeApplicationForm() {
           {/* SUBMIT BUTTON */}
           <button
             type="submit"
-            className="w-full rounded-xl bg-cyan-500 py-4 text-lg font-semibold text-slate-950 hover:bg-cyan-400"
+            disabled={isSubmitting}
+            className="w-full rounded-xl bg-cyan-500 py-4 text-lg font-semibold text-slate-950 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:bg-cyan-300"
           >
-            Submit Application
+            {isSubmitting ? "Submitting..." : "Submit Application"}
           </button>
         </form>
       </div>
+
+      {isSubmitting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 px-4 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-4 rounded-3xl border border-white/10 bg-slate-900 px-8 py-7 text-center shadow-2xl shadow-black/40">
+            <LoadingSpinner size="lg" />
+            <div>
+              <h3 className="text-lg font-semibold text-white">Submitting application</h3>
+              <p className="mt-1 text-sm text-slate-300">Please wait while we save your details and generate your tracking ID.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {submissionResult && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 px-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-3xl border border-emerald-400/20 bg-slate-900 p-6 shadow-2xl shadow-black/40">
+            <p className="text-xs uppercase tracking-[0.35em] text-emerald-300">Submission successful</p>
+            <h3 className="mt-3 text-2xl font-bold text-white">Your application has been submitted</h3>
+            <p className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-200">
+              {submissionResult.message}
+            </p>
+
+            <div className="mt-5 rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-4">
+              <p className="text-sm text-cyan-100">Application ID</p>
+              <p className="mt-1 text-2xl font-bold tracking-[0.22em] text-white">{submissionResult.applicationId}</p>
+            </div>
+
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(submissionResult.applicationId);
+                  } catch (copyError) {
+                    console.error("Copy failed:", copyError);
+                  }
+                }}
+                className="flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-3 font-semibold text-white hover:bg-white/10"
+              >
+                Copy ID
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/track-application", { state: { trackingId: submissionResult.applicationId } })}
+                className="flex-1 rounded-xl bg-cyan-500 px-4 py-3 font-semibold text-slate-950 hover:bg-cyan-400"
+              >
+                Track status
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSubmissionResult(null)}
+              className="mt-4 w-full rounded-xl border border-white/10 px-4 py-3 text-sm font-medium text-slate-300 hover:bg-white/5"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

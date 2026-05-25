@@ -42,6 +42,12 @@ const HomePage = ({ authUser }) => {
             >
               Apply Now
             </Link>
+            <Link
+              to="/track-application"
+              className="inline-flex items-center justify-center rounded-lg border border-white/15 bg-white/5 px-6 py-3 font-semibold text-white hover:bg-white/10"
+            >
+              Track Application
+            </Link>
             {authUser ? (
               <span className="text-sm text-slate-400">Signed in as {authUser.name || authUser.fullName}</span>
             ) : (

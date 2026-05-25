@@ -36,6 +36,7 @@ router.post(
   applicationController.createApplication
 );
 
+router.get("/track/:trackingId", applicationController.getApplicationStatusByTrackingId);
 router.get("/", protectRoute, applicationController.getAllApplications);
 router.get("/:applicationId", protectRoute, applicationController.getApplicationDetails);
 router.patch("/:applicationId/accept", protectRoute, applicationController.acceptApplication);
